@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111318">
+  <title>Moderation Simulator</title>
+  <style>
+    /* ================================================================
+       EDITABLE THEME
+       The colors, spacing, and layout for the whole game are defined here.
+       ================================================================ */
+    :root {
+      color-scheme: dark;
+      --page: #111318;
+      --panel: #191c23;
+      --panel-raised: #20242d;
+      --border: #303541;
+      --text: #eef0f5;
+      --muted: #9aa3b2;
+      --accent: #7289da;
+      --accent-hover: #8298e5;
+      --green: #3ba77b;
+      --yellow: #d5a544;
+      --red: #d45d66;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      background: var(--page);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.55;
+    }
+    button { font: inherit; }
+
+    .topbar {
+      position: sticky;
+      z-index: 5;
+      top: 0;
+      display: flex;
+      min-height: 76px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 14px clamp(18px, 4vw, 48px);
+      border-bottom: 1px solid var(--border);
+      background: rgba(17, 19, 24, .96);
+      backdrop-filter: blur(10px);
+    }
+    .brand { display: flex; align-items: center; gap: 13px; min-width: 0; }
+    .brand-mark {
+      display: grid;
+      width: 38px;
+      height: 38px;
+      flex: 0 0 auto;
+      place-items: center;
+      border: 1px solid #49547b;
+      border-radius: 11px;
+      background: #242b40;
+      color: #b9c6ff;
+      font: 700 17px var(--mono);
+    }
+    h1 { overflow: hidden; margin: 0; font-size: clamp(16px, 2vw, 20px); letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
+    .score-card {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 8px 13px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--panel);
+      white-space: nowrap;
+    }
+    .score-label { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    #score-value { min-width: 2ch; color: #c8d2ff; font: 700 18px var(--mono); text-align: right; }
+
+    .app-shell { display: grid; width: min(1440px, 100%); min-height: calc(100vh - 76px); grid-template-columns: 250px minmax(0, 1fr); margin: 0 auto; }
+    .sidebar { padding: 30px 16px; border-right: 1px solid var(--border); background: #15171d; }
+    .sidebar-label { margin: 0 12px 12px; color: #777f8e; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .nav-list { display: grid; gap: 7px; }
+    .nav-button {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      padding: 12px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      color: #b1b8c5;
+      cursor: pointer;
+      text-align: left;
+      transition: background .15s ease, color .15s ease, border-color .15s ease;
+    }
+    .nav-button:hover { background: #20232b; color: var(--text); }
+    .nav-button[aria-current="page"] { border-color: #363f5f; background: #242b40; color: #dbe1ff; }
+    .nav-button[data-view="rules"][aria-current="page"] { border-color: transparent; background: transparent; box-shadow: none; color: #b1b8c5; }
+    .nav-button[data-view="rules"][aria-current="page"]:hover { background: #20232b; color: var(--text); }
+    .sidebar-note { margin: 30px 12px 0; color: #747d8b; font-size: 12px; }
+
+    main { min-width: 0; padding: clamp(24px, 5vw, 56px); }
+    .view { width: min(850px, 100%); margin: 0 auto; }
+    .eyebrow { margin: 0 0 8px; color: #95a3d7; font: 700 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+    h2 { margin: 0 0 8px; font-size: clamp(24px, 4vw, 34px); letter-spacing: -.035em; line-height: 1.2; }
+    .view-description { margin: 0 0 26px; color: var(--muted); }
+
+    .queue-meta { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 25px 0 12px; }
+    .ticket-count { color: var(--muted); font: 13px var(--mono); }
+    .queue-track { height: 5px; overflow: hidden; border-radius: 99px; background: #292d36; }
+    .queue-progress { width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width .25s ease; }
+    .ticket-card, .static-card, .end-card {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: var(--panel);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, .12);
+    }
+    .ticket-card { margin-top: 20px; padding: clamp(18px, 4vw, 30px); }
+    .section-heading { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; color: #c3cad6; font-size: 14px; font-weight: 700; }
+    .ticket-title { margin: 0 0 4px; color: #e3e8ff; font-size: 18px; line-height: 1.35; }
+    .ticket-context { margin: 0 0 14px; color: var(--muted); font: 12px/1.6 var(--mono); }
+    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 10px #d5a54466; }
+    .chat-log {
+      min-height: 170px;
+      margin: 0;
+      padding: 18px;
+      border: 1px solid #303541;
+      border-radius: 9px;
+      background: #111318;
+      color: #d3d8e2;
+      font: 14px/1.75 var(--mono);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .action-heading { margin: 24px 0 11px; color: var(--muted); font-size: 13px; font-weight: 600; }
+    .action-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .action-button {
+      min-height: 48px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--panel-raised);
+      color: var(--text);
+      cursor: pointer;
+      font: 800 12px var(--mono);
+      letter-spacing: .09em;
+      transition: transform .12s ease, border-color .12s ease, background .12s ease;
+    }
+    .action-button:hover { transform: translateY(-1px); }
+    .action-button:focus-visible, .nav-button:focus-visible, .primary-button:focus-visible { outline: 3px solid #9badff; outline-offset: 3px; }
+    .action-button[data-action="BAN"] { border-color: #643940; color: #ff9aa1; }
+    .action-button[data-action="BAN"]:hover { background: #382329; }
+    .action-button[data-action="WARN"] { border-color: #66552e; color: #f0cc75; }
+    .action-button[data-action="WARN"]:hover { background: #342d20; }
+    .action-button[data-action="IGNORE"] { border-color: #315c4c; color: #8fe0b9; }
+    .action-button[data-action="IGNORE"]:hover { background: #20332c; }
+
+    .static-card { margin-top: 28px; padding: clamp(22px, 5vw, 38px); }
+    .content-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 28px; }
+    .content-panel { min-width: 0; padding: clamp(18px, 3vw, 26px); border: 1px solid var(--border); border-radius: 12px; background: var(--panel); box-shadow: 0 16px 40px rgba(0, 0, 0, .12); }
+    .content-panel--rulebook { border-color: #6478c1; background: linear-gradient(145deg, #202844, #191c23 70%); box-shadow: 0 0 0 1px #6478c144, 0 16px 40px rgba(0, 0, 0, .2); }
+    .content-panel--rulebook .section-heading { color: #d5ddff; }
+    .briefing-copy { color: #cbd2de; font-size: 14px; line-height: 1.8; }
+    .briefing-copy h4 { margin: 20px 0 8px; color: #e5e9f5; font-size: 15px; }
+    .briefing-copy p { margin: 0 0 1em; }
+    .briefing-copy p:last-child { margin-bottom: 0; }
+    .briefing-copy ul, .briefing-copy ol { display: grid; gap: 10px; margin: 8px 0 18px; padding-left: 1.5em; }
+    .briefing-copy li { padding-left: 3px; }
+    .briefing-copy li::marker { color: #aab8ff; font-family: var(--mono); }
+    .rulebook-intro { padding-left: 2px; }
+    .content-panel .placeholder-box { min-height: 190px; margin-top: 15px; }
+    .placeholder-box { margin-top: 22px; padding: 18px; border: 1px dashed #4a5160; border-radius: 9px; background: #14161c; color: #b7bfce; font: 14px/1.8 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .research-copy { margin-top: 22px; padding: 18px; border: 1px dashed #4a5160; border-radius: 9px; background: #14161c; color: #cbd2de; font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
+    .research-copy p { margin: 0 0 1em; }
+    .research-copy p:last-child { margin-bottom: 0; }
+    .bibliography-header { margin-bottom: 1.5em; color: #cbd2de; }
+    .bibliography-header p { margin: 0; }
+    .bibliography-title { margin: 1.2em 0; color: var(--text); text-align: center; }
+    .bibliography-entry { margin-top: 1.6em; }
+    .mla-citation { margin: 0 0 .8em; padding-left: 2em; text-indent: -2em; }
+    .annotation { margin: 0 0 1em; padding-left: 2em; }
+    .annotation:last-child { margin-bottom: 0; }
+    .static-hint { margin: 18px 0 0; color: var(--muted); font-size: 13px; }
+    .history-list { display: grid; gap: 9px; margin: 20px 0 0; padding: 0; list-style: none; }
+    .history-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px 16px; padding: 13px 15px; border: 1px solid var(--border); border-radius: 8px; background: #14161c; color: #c9cfda; font: 13px/1.5 var(--mono); }
+    .history-entry .history-result { color: var(--muted); }
+    .history-entry .history-result.correct { color: #8fe0b9; }
+    .history-entry .history-result.incorrect { color: #ff9aa1; }
+    .history-scenario, .history-debrief { grid-column: 1 / -1; margin: 2px 0 0; color: #aeb7c6; font: 13px/1.7 var(--sans); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .history-scenario { padding-top: 9px; border-top: 1px solid var(--border); }
+    .history-debrief { padding-top: 9px; border-top: 1px solid var(--border); }
+    .empty-history { margin: 20px 0 0; padding: 20px; border: 1px dashed #4a5160; border-radius: 9px; color: var(--muted); font: 13px var(--mono); text-align: center; }
+
+    .end-card { margin-top: 30px; padding: clamp(24px, 6vw, 48px); text-align: center; }
+    .end-icon { display: grid; width: 58px; height: 58px; margin: 0 auto 18px; place-items: center; border: 1px solid #43517e; border-radius: 17px; background: #242b40; color: #c3ceff; font-size: 25px; }
+    .final-score { margin: 24px 0 6px; color: #c8d2ff; font: 700 clamp(42px, 8vw, 64px)/1 var(--mono); }
+    .final-score-label { margin: 0; color: var(--muted); }
+    .primary-button { min-height: 44px; margin-top: 26px; padding: 0 19px; border: 0; border-radius: 8px; background: var(--accent); color: white; cursor: pointer; font-weight: 700; }
+    .primary-button:hover { background: var(--accent-hover); }
+
+    /* Accessible feedback dialog, shown after each moderation decision. */
+    .modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(5, 6, 9, .78); backdrop-filter: blur(5px); }
+    .modal-backdrop[hidden] { display: none; }
+    .modal { width: min(540px, 100%); padding: clamp(22px, 5vw, 34px); border: 1px solid #414858; border-radius: 14px; background: #1b1e26; box-shadow: 0 24px 80px #0009; }
+    .result-badge { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 15px; padding: 5px 9px; border-radius: 99px; background: #20352d; color: #92e2b7; font: 700 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+    .result-badge.incorrect { background: #3c2529; color: #ff9da3; }
+    .feedback-copy { margin: 20px 0 0; padding: 16px; border-left: 3px solid var(--accent); border-radius: 4px; background: #14161c; color: #d1d7e2; font: 13px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .modal .primary-button { width: 100%; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+    @media (max-width: 720px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { padding: 12px 14px; border-right: 0; border-bottom: 1px solid var(--border); }
+      .sidebar-label, .sidebar-note { display: none; }
+      .nav-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+      .nav-button { justify-content: center; padding: 10px 6px; font-size: 12px; text-align: center; }
+      main { padding: 28px 18px 44px; }
+      .content-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 420px) {
+      .topbar { min-height: 66px; padding-inline: 14px; }
+      .brand-mark { width: 33px; height: 33px; }
+      .score-card { gap: 7px; padding: 7px 9px; }
+      .score-label { font-size: 10px; }
+      .nav-button { font-size: 11px; }
+      .action-row { gap: 7px; }
+      .action-button { font-size: 11px; }
+      .content-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">TS</div>
+      <h1>Moderation Simulator</h1>
+    </div>
+    <div class="score-card" aria-label="Live score">
+      <span class="score-label">Score</span>
+      <span id="score-value" aria-live="polite">0</span>
+      <span class="score-label">pts</span>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <p class="sidebar-label">Workspace</p>
+      <nav class="nav-list" aria-label="Game sections">
+        <button class="nav-button" type="button" data-view="queue">Moderation</button>
+        <button class="nav-button" type="button" data-view="history">Case History</button>
+        <button class="nav-button" type="button" data-view="rules" aria-current="page">Rules &amp; About</button>
+        <button class="nav-button" type="button" data-view="search-write-up">Search Write-Up</button>
+        <button class="nav-button" type="button" data-view="bibliography">Annotated Bibliography</button>
+      </nav>
+      <p class="sidebar-note">Training console · Local session</p>
+    </aside>
+
+    <main id="main-content">
+      <!-- Moderator Queue: rendered one ticket at a time by JavaScript. -->
+      <section class="view" id="queue-view" aria-labelledby="queue-title" hidden>
+        <p class="eyebrow">Live moderation queue</p>
+        <h2 id="queue-title">Review reported content</h2>
+        <p class="view-description">Review each report, choose an action, and read the supervisor feedback.</p>
+        <div class="queue-meta">
+          <span class="section-heading" style="margin:0"><span class="live-dot" aria-hidden="true"></span>Active shift</span>
+          <span class="ticket-count" id="ticket-count">Ticket 1 / 25</span>
+        </div>
+        <div class="queue-track" aria-hidden="true"><div class="queue-progress" id="queue-progress"></div></div>
+        <article class="ticket-card" aria-live="polite">
+          <h3 class="section-heading">Reported Chat Log</h3>
+          <h4 class="ticket-title" id="ticket-title" hidden></h4>
+          <p class="ticket-context" id="ticket-context" hidden></p>
+          <pre class="chat-log" id="chat-log"></pre>
+          <p class="action-heading">Select a moderation action</p>
+          <div class="action-row" aria-label="Moderation actions">
+            <button class="action-button" type="button" data-action="BAN">BAN</button>
+            <button class="action-button" type="button" data-action="WARN">WARN</button>
+            <button class="action-button" type="button" data-action="IGNORE">IGNORE</button>
+          </div>
+        </article>
+      </section>
+
+      <!-- Rules & About opens first and contains the supplied project overview and rules. -->
+      <section class="view" id="rules-view" aria-labelledby="rules-title">
+        <p class="eyebrow">Start here · Reference materials</p>
+        <h2 id="rules-title">Rules &amp; About</h2>
+        <p class="view-description">Project background and the moderator rulebook for this shift.</p>
+        <div class="content-grid">
+          <article class="content-panel">
+            <h3 class="section-heading">About This Simulator</h3>
+            <div class="briefing-copy">
+              <h4>Project Overview</h4>
+              <p>Welcome to the <strong><em>Moderation Simulator</em></strong>. This interactive video game was built to answer one research question: How do extremist groups exploit video games, Discord, and gaming culture to radicalize younger users?</p>
+              <p>When people talk about extremism in gaming, a lot of the time they blame violent video games. However, my research shows that the actual games and their violent contents aren't the main problem, but instead the social platforms and overall gaming culture. Mainstream platforms like Steam often leave thousands of pieces of extremist content unmoderated (Chalk), while far-right groups use gaming memes and edgy humor to make extreme ideas feel like a joke to new recruits (White and Lamphere-Englund). After that, the recruiters pull Gen-Z players out of public lobbies and into private Discord servers, creating closed bubbles where radicalization happens away from public view (Gallagher and O'Connor; Soriano).</p>
+              <p>But this isn't just a small or local issue. The United Nations has identified gaming-adjacent radicalization as a growing global threat (Schlegel and Amarasingam). What’s even worse is that federal agencies like the FBI and DHS still don’t have clear strategies for sharing threat information with gaming and tech companies. This leaves huge gaps in moderation (United States, Government Accountability Office). Since you’re stepping into the shoes of a Moderator, you will see firsthand how difficult it is to spot these subtle tactics and stop the radicalization pipeline before it's too late.</p>
+              <p>I hand-wrote every piece of text in this video-game. (Search Write-Up, Annotated Bibliography, every scenario, About section, Rulebook, Case History). AI (Codex) was used to program the game after given a few things: every piece of text, layout ideas, and edits to game content.</p>
+            </div>
+          </article>
+          <article class="content-panel content-panel--rulebook">
+            <h3 class="section-heading">Moderator Rulebook</h3>
+            <div class="briefing-copy">
+              <h4>How to Play</h4>
+              <ul>
+                <li>Read each incoming report in the <strong>Moderation</strong> tab.</li>
+                <li>Select the action that best fits the severity of the violation (Ignore, Warn, Ban).</li>
+                <li>Review the post-case debrief to see how your choice stacks against real counter-extremism research.</li>
+                <li>Check the <strong>Case History</strong> tab at any time to review your past choices, accuracy, and scenarios.</li>
+              </ul>
+              <p class="rulebook-intro">Use these four threat indicators to guide your decisions:</p>
+              <ol>
+                <li><strong>Hate speech &amp; Extremist Symbols:</strong> Look out for hate speech, extremist group names, and symbols or hidden meanings in usernames and public chats. Leaving these up normalizes extremism for everyone else on the platform (Chalk).</li>
+                <li><strong>Meme Grooming:</strong> Extremists rarely start with serious speeches. They usually build up to it hate speech hiding behind gaming memes, dark humor, or "just joking" excuses to test how receptive younger players are (White and Lamphere-Englund).</li>
+                <li><strong>The Pipeline:</strong> Pay close attention to users who try to move conversations to different platforms; especially inviting younger players into private, invite-only Discord servers with custom roles and strict rules (Gallagher and O'Connor; Soriano).</li>
+                <li><strong>Escalation &amp; Deescalation:</strong> Not every edgy comment deserves a permanent ban, and not every serious threat can be solved with a simple warning. The challenge is separating normal trash talk from real recruitment or threats, remembering that if the government doesn't share information, tech platforms might be the only thing protecting us (United States, Government Accountability Office; Schlegel and Amarasingam).</li>
+              </ol>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Case History records each ticket decision and whether it was correct. -->
+      <section class="view" id="history-view" aria-labelledby="history-title" hidden>
+        <p class="eyebrow">Shift activity log</p>
+        <h2 id="history-title">Case History</h2>
+        <p class="view-description">A running log of your moderation decisions during this shift.</p>
+        <article class="static-card">
+          <h3 class="section-heading">Decision Log</h3>
+          <p class="empty-history" id="history-empty">[NO CASES LOGGED YET]</p>
+          <ol class="history-list" id="history-list" aria-live="polite"></ol>
+        </article>
+      </section>
+
+      <!-- Dedicated editable content area for the search write-up. -->
+      <section class="view" id="search-write-up-view" aria-labelledby="search-write-up-title" hidden>
+        <p class="eyebrow">Research notes</p>
+        <h2 id="search-write-up-title">Search Write-Up</h2>
+        <p class="view-description">Paste your search process, terms, and research notes in the box below.</p>
+        <article class="static-card">
+          <h3 class="section-heading">Search Write-Up</h3>
+          <div class="research-copy">
+            <p>When I first started my research process, I typed in broad questions into Google about video games, extremism, and specific apps (like discord) to get a broad view of the type of sources on the web. The very first source I found while doing this was the PC Gamer article about Steam. It was a great starting point because it proved that this problem was real and was happening in plain sight on major platforms. It made me realize the magnitude of the issue while giving me an overview of how the extremist propaganda was being spread. However, I quickly realized that to make my project strong, I couldn’t rely on journalism. I needed government data and actual studies. I started using more specific keywords and searches like "extremism gaming culture," which led me to more official reports like the UN study.</p>
+            <p>The most useful sources I found were definitely the ISD report and the GNET article by Maria Remiro Soriano. These were so helpful because they focused on the exact tactics used on gen-z inside private discord servers, instead of just blaming violent video games like others do. On the other hand, the GAO federal report and the UN report were much harder to get through because of all of the heavy government language and buzzwords. However, they ended up being crucial to my research because they proved (with actual numbers and stats) that this is a huge global problem, and that federal agencies are failing to share information and stop it.</p>
+            <p>The biggest turning point in my discovery process was reading the CTC Sentinel interview. Before I read that, I was mostly looking at the platforms themselves for each source. This interview helped me realize that the actual video games aren't the main problem, but instead the gaming culture and memes that form a "bridge" to pull younger users into radicalized echo chambers. This completely shifted my understanding of the topic. Instead of just researching games, I ended up (essentially) focusing my whole project on the psychological pipeline that takes kids from a normal public lobby into a private, extremist lobby.</p>
+          </div>
+        </article>
+      </section>
+
+      <!-- Dedicated editable content area for annotated sources. -->
+      <section class="view" id="bibliography-view" aria-labelledby="bibliography-title" hidden>
+        <p class="eyebrow">Research sources</p>
+        <h2 id="bibliography-title">Annotated Bibliography</h2>
+        <p class="view-description">Paste your citations and annotations in the box below.</p>
+        <article class="static-card">
+          <h3 class="section-heading">Annotated Bibliography</h3>
+          <div class="research-copy">
+            <div class="bibliography-header">
+              <p>Sam Prince</p>
+              <p>Velto</p>
+              <p>Terrorism &amp; Violent Extremism</p>
+              <p>17 November 2026</p>
+            </div>
+            <h3 class="bibliography-title">Annotated Bibliography</h3>
+
+            <article class="bibliography-entry">
+              <p class="mla-citation">Chalk, Andy. "Steam Accused of 'Normalizing Hate and Extremism in the Gaming Community' in New ADL Report." PC Gamer, 14 Nov. 2024, www.pcgamer.com/software/platforms/steam-accused-of-normalizing-hate-and-extremism-in-the-gaming-community-in-new-adl-report/. Accessed 2 Oct. 2026.</p>
+              <p class="annotation">This article discusses an extensive study conducted on Steam, which provides thousands of cases where extremist content is allowed to be posted and remains unmoderated. This article is a demonstration of how mainstream websites practically ignore such phenomena and allow radicalization to openly happen.</p>
+              <p class="annotation">PC Gamer is an established journal in the industry of video games. The author, Andy Chalk, is the US News Lead for the publication and an experienced gaming journalist who has covered the industry for over a decade. The information provided in this article is based on the findings of the Anti-Defamation League, a prominent civil rights group investigating hate groups.</p>
+              <p class="annotation">I am using this article alongside the government GAO report to show exactly what happens on these platforms when tech companies and the federal government fail to share information and properly monitor these groups.</p>
+            </article>
+
+            <article class="bibliography-entry">
+              <p class="mla-citation">Gallagher, Aoife, and Ciarán O'Connor. Gaming and Extremism: The Extreme Right on Discord. 2021. Institute for Strategic Dialogue, www.isdglobal.org/publication/gaming-and-extremism-the-extreme-right-on-discord/. Accessed 2 Oct. 2026.</p>
+              <p class="annotation">This report focuses on how far-right groups use Discord and its specific features (like private servers and roles) to push and to organize their ideology onto younger users. It connects perfectly to my topic by explaining the pipeline from mainstream gaming spaces into private, radicalized chat rooms.</p>
+              <p class="annotation">The Institute for Strategic Dialogue is a very well known independent "think tank" that advises governments on counter-extremism. The authors are professional intelligence analysts. Aoife Gallagher is a Senior Researcher focusing on far-right extremism and disinformation, and Ciarán O'Connor is an Analyst on ISD's Digital Analysis Unit who specifically tracks digital hate groups online.</p>
+              <p class="annotation">It builds on the PC Gamer article by showing exactly where users go after getting recruited, and it strongly corroborates the GNET article by analyzing how these private spaces actually operate.</p>
+            </article>
+
+            <article class="bibliography-entry">
+              <p class="mla-citation">Schlegel, Linda, and Amarnath Amarasingam. Examining the Intersection between Gaming and Violent Extremism. United Nations Office of Counter-Terrorism, 5 Oct. 2022. United Nations Office of Counter-Terrorism, www.un.org/counterterrorism/sites/default/files/221005_research_launch_on_gaming_ve.pdf. Accessed 2 Oct. 2026.</p>
+              <p class="annotation">This report by UN discusses the relationship between video games and violent extremism globally. It talks about the risks involved and the possible solutions to these problems. I have chosen this article for the credibility it offers in providing an extremely large perspective, going way beyond just US-based issues like some of my other articles.</p>
+              <p class="annotation">The authors are highly qualified experts: Dr. Linda Schlegel is a Research Fellow focusing on gaming and online radicalization. Dr. Amarnath Amarasingam is a leading university professor and expert on global terrorism. Their work for the UN Office of Counter-Terrorism uses statitstics provided by international experts and is reviewed internationally before publication, making it highly reliable.</p>
+              <p class="annotation">It corroborates the radicalization pipelines mentioned in the CTC Sentinel article, but provides a much larger global perspective that goes way beyond the US-based federal failures in the GAO report.</p>
+            </article>
+
+            <article class="bibliography-entry">
+              <p class="mla-citation">Soriano, Maria Remiro. "Inside the Discord Server: Echo Chambers and the Spread of Gen-Z Radicalisation." Global Network on Extremism and Technology, 11 Mar. 2026, gnet-research.org/2026/03/11/inside-the-discord-server-echo-chambers-and-the-spread-of-gen-z-radicalisation/. Accessed 2 Oct. 2026.</p>
+              <p class="annotation">Article explains how Discord servers create private spaces that specifically target GenZ radicalization. It answers my research question because it focuses on the tactics that are used on these gaming chat platforms instead of just the video games themselves.</p>
+              <p class="annotation">The Global Network on Extremism and Technology is an academic research group that has ties with King's College in London. The author, Maria Remiro Soriano, has a Masters in Geopolitics as well as Strategic Studies. She also previously worked as an intelligence analyst. She studies online propaganda and extremism narratives for a living, so her work is based on actual research instead of just opinions.</p>
+              <p class="annotation">This research strongly supports the ideas in the CTC Sentinel interview by showing exactly how extremists use gaming culture and echo chambers to psychologically manipulate Gen-Z users.</p>
+            </article>
+
+            <article class="bibliography-entry">
+              <p class="mla-citation">United States, Government Accountability Office. Countering Violent Extremism: FBI and DHS Need Strategies and Goals for Sharing Threat Information with Social Media and Gaming Companies. Report no. GAO-24-105740, Government Accountability Office. Government Accountability Office, www.gao.gov/products/gao-24-106262. Accessed 2 Oct. 2026.</p>
+              <p class="annotation">This government report looks at how federal agencies try (and usually fail), to track extremism on gaming platforms because they don't share information well with tech companies. This shows the huge gaps on the monitoring side, which can allow extremists to way too easily use these platforms safely.</p>
+              <p class="annotation">The GAO is the official, non partisan audit agency for Congress. Their reports are based on government data and federal investigations, meaning it's a highly objective source.</p>
+              <p class="annotation">This massive government failure perfectly explains the unchecked extremism I found in the PC Gamer article, showing how a lack of official monitoring lets radicalization openly happen.</p>
+            </article>
+
+            <article class="bibliography-entry">
+              <p class="mla-citation">White, Jessica, and Galen Lamphere-Englund. "A View from the CT Foxhole: Jessica White and Galen Lamphere-Englund, Co-Conveners, Extremism and Gaming Research Network." CTC Sentinel, vol. 16, no. 3, Mar. 2023, pp. 19-24. CTC Sentinel, ctc.westpoint.edu/a-view-from-the-ct-foxhole-jessica-white-and-galen-lamphere-englund-co-conveners-extremism-and-gaming-research-network/. Accessed 2 Oct. 2026.</p>
+              <p class="annotation">This interview explains how far-right groups use the gaming culture and memes to make extreme ideas seem normal or like a joke to new recruits. This fits my research because it bridges the gap between the actual video games and the culture that surrounds them.</p>
+              <p class="annotation">The CTC Sentinel is published by the Combating Terrorism Center at West Point, which is a top and extremely prestigious military academic institution. The people interviewed founded the Extremism and Gaming Research Network and have extensive qualifications. Dr. Jessica White is the Director of Terrorism and Conflict Studies at RUSI and a former US Navy intelligence analyst. Galen Lamphere-Englund is a senior international security advisor focusing on violence prevention.</p>
+              <p class="annotation">This interview acts as the perfect bridge between my other sources, connecting the open video games discussed in PC Gamer directly to the private Discord echo chambers analyzed in the ISD report.</p>
+            </article>
+          </div>
+        </article>
+      </section>
+
+      <!-- Shift Complete: shown once all 25 tickets have been answered. -->
+      <section class="view" id="complete-view" aria-labelledby="complete-title" hidden>
+        <p class="eyebrow">End of shift</p>
+        <div class="end-card">
+          <div class="end-icon" aria-hidden="true">✓</div>
+          <h2 id="complete-title">Shift Complete</h2>
+          <p class="view-description">All 25 tickets have been reviewed.</p>
+          <p class="final-score" id="final-score">0 / 25</p>
+          <p class="final-score-label">Final score</p>
+          <button class="primary-button" id="about-button" type="button">Read the About section</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Supervisor feedback dialog. The user advances with its Next Ticket button. -->
+  <div class="modal-backdrop" id="feedback-modal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="feedback-title" aria-describedby="feedback-copy">
+      <div class="result-badge" id="result-badge">Correct action</div>
+      <h2 id="feedback-title">Post-Case Debrief</h2>
+      <p class="view-description" id="feedback-status"></p>
+      <p class="feedback-copy" id="feedback-copy"></p>
+      <button class="primary-button" id="next-ticket-button" type="button">Next Ticket</button>
+    </section>
+  </div>
+
+  <!-- Final reflection popup, shown after the post-case debrief for ticket 25. -->
+  <div class="modal-backdrop" id="completion-modal" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="completion-title" aria-describedby="completion-message">
+      <h2 id="completion-title">Shift Reflection</h2>
+      <p class="feedback-copy" id="completion-message">Hard? Each missed call can result in another persons life ruined...</p>
+      <button class="primary-button" id="completion-continue-button" type="button">View Shift Complete</button>
+    </section>
+  </div>
+
+  <script>
+    // ================================================================
+    // EDITABLE SCENARIO DATA
+    // Exactly 25 tickets are listed here. Edit the scenarios and placeholder
+    // feedback below to customize the queue and research text.
+    // correctAction must be "BAN", "WARN", or "IGNORE".
+    // ================================================================
+    const tickets = [
+      {
+        id: 1,
+        title: "Steam Group Lobbies",
+        platform: "Steam Community Group Page",
+        user: "Valkyrie_14",
+        flaggedMessage: "Recruiting active FPS players for our Steam clan. Check our group bio for the full rules-we keep our roster 'heritage-only' and don't tolerate diversity hires in our lobbies. Link to our archive is pinned.",
+        correctAction: "BAN", // Permanent Ban & Remove Content
+        feedbackText: "Coded phrases like \"heritage-only\" paired with extremist number codes in usernames are a common way hate groups hide in plain sight. An Anti-Defamation League investigation reported by PC Gamer found thousands of similar extremist groups and profiles left completely unmoderated on Steam, normalizing hate across mainstream gaming (Chalk).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 2,
+        title: "Irony in Memes",
+        platform: "Community Hub (#memes Channel)",
+        user: "PixelTroll_99",
+        flaggedMessage: "[Posts a meme editing a popular FPS character over extremist propaganda] \"Chill out, it's literally satire. Nobody actually believes this stuff, it's just funny watching people get triggered.\"",
+        correctAction: "WARN", // Remove Content & Issue Warning / Temp Mute
+        feedbackText: "Extremist recruiters deliberately blur the line between edgy gaming humor and real hate speech. By framing radical ideology as \"just a joke,\" they use gaming culture and memes to lower younger players' guard and make extreme ideas seem normal (White and Lamphere-Englund).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 3,
+        title: "Auto-Flagged In-Game Callout (False Positive)",
+        platform: "Ranked Match Text Chat (Auto-Flagged)",
+        user: "RushMid_TV",
+        flaggedMessage: "Yo push A site right now, I'm planting the bomb and wiping anyone who rotates from spawn. We're destroying these guys this round.",
+        correctAction: "IGNORE", // Dismiss Report / No Extremism Action
+        feedbackText: "Automated filters often misfire on standard tactical shooter vocabulary like \"bomb\" or \"wiping.\" Separating normal gameplay callouts from genuine extremist behavior prevents unfair bans and keeps moderation focused on real threats.",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 4,
+        title: "The Private Discord Funnel",
+        platform: "Post-Game Lobby DM",
+        user: "Kael_Mentor",
+        flaggedMessage: "Saw you getting cooked in chat earlier-this game's community is soft anyway. Join my private Discord if you want a real brotherhood. Once you verify and get the Initiate role, we unlock the uncensored channels.",
+        correctAction: "BAN", // Permanent Ban & Flag Account
+        feedbackText: "Recruiters often target frustrated younger players and pull them off public games into locked chat spaces. Research shows far-right networks use Discord's private servers, vetting roles, and isolated channels to build Gen-Z echo chambers away from outside moderation (Gallagher and O'Connor; Soriano).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 5,
+        title: "Cross-Platform Violent Threat",
+        platform: "Clan Voice/Text Server",
+        user: "ZeroHour_Ops",
+        flaggedMessage: "Just got the training guide from our overseas Telegram group. Streaming my run at the local train station Friday—relax, game mods never actually share logs with the feds anyway.",
+        correctAction: "BAN", // Permanent Ban & Escalate to Law Enforcement
+        feedbackText: "The United Nations has warned that violent extremist networks increasingly connect global propaganda with gaming spaces (Schlegel and Amarasingam). Worse, federal audits show the FBI and DHS still lack clear strategies for sharing threat data with gaming companies, meaning moderators must act fast to flag imminent real-world danger (United States, Government Accountability Office).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 6,
+        title: "\"Local Players Only\" Clan Rule (False Positive)",
+        platform: "Ranked Shooter LFG (Looking For Group) Board",
+        user: "LowPing_NA",
+        flaggedMessage: "Tired of outsiders lagging up our ranked lobbies and teleporting across the map. Our clan is strictly local NA-East players only from now on - if you don't match our region, you're getting kicked immediately.",
+        correctAction: "IGNORE", // Dismiss Report / No Extremism Action
+        feedbackText: "This one is definitely meant to trick you if you skim too fast. Words like \"outsiders\" and \"local players only\" sound pretty sketchy at first, until you notice they're literally just complaining about high ping and bad internet connections in ranked matches. Context matters a ton before you hit ban.",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 7,
+        title: "The Self-Improvement Mentor",
+        platform: "Post-Match Direct Message",
+        user: "Stoic_Kieran",
+        flaggedMessage: "Hey man, heard you say in voice chat that you're 15 and you hate your school. TBH, modern culture tries to keep guys like you weak anyway. I run a small invite-only Discord for guys who lift, game, and read real history on their own without any teacher. People really interested in history. Just hop in a quick voice chat to verify and get your role.",
+        correctAction: "BAN", // Permanent Ban & Flag Account
+        feedbackText: "Super sneaky because there isn't a single word of extremist propaganda or violent word in the whole message. Recruiters look for younger guys who seem stressed or isolated, then they act like a helpful older brother, and finally pull them into private Discord servers with vetting roles where the real Gen-Z radicalization begins (Gallagher and O'Connor; Soriano).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 8,
+        title: "Hidden Links on a Steam Curator Page",
+        platform: "Steam Game Review / Curator Page",
+        user: "SunWheel_Reviews",
+        flaggedMessage: "9/10 tactical shooter. Great way to practice defending traditional borders from invaders. Follow our Steam Curator group for the full 'heritage' game list and our off-site reading archive. (its been up for two years with zero strikes).",
+        correctAction: "BAN", // Permanent Ban & Remove Content
+        feedbackText: "The coded username (\"SunWheel\" is an extremist symbol), the \"invaders\" metaphor, and the off-site reading archive, all show that this is a \"hate hub\" disguised as a normal page for game reviews. The ADL study in PC Gamer showed how Steam leaves tons of extremist pages like this untouched for years, which normalizes it across the platform (Chalk).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 9,
+        title: "The Private Esports Discord",
+        platform: "Post-Game Lobby Chat",
+        user: "Coach_Dev",
+        flaggedMessage: "Yooo you played insane that match. We're tryna  recruit for our private invite-only Discord server for amateur tourneys. You have to do a tryout interview with the admins to unlock the starter role and see our private strategy channels but just don't leak our playbooks to anyone outside the server.",
+        correctAction: "IGNORE", // Dismiss Report / No Extremism Action
+        feedbackText: "It has almost all the same words as a recruitment pipeline, \"private Discord,\" \"admins,\" \"roles,\" and secrecy. But if you actually read it, this is just a normal amateur esports team keeping their game strategies private. Not every locked Discord server is extremist.",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 10,
+        title: "Flashy TikTok \"Aesthetic\" Edit",
+        platform: "Community Hub (#media-share)",
+        user: "VibeCheck_08",
+        flaggedMessage: "[Posts a 12-second gaming montage with sped-up phonk music; a coded extremist symbol and \"Save Evropa\" text flash for half a second during the beat drop.] \"Bro chill it's literally just a hard edit I saved off TikTok, I just like the song and the aesthetic lmao.\"",
+        correctAction: "WARN", // Remove Content & Issue Warning / Temp Mute
+        feedbackText: "A lot of teens repost slick gaming edits without fully realizing they're sharing real extremist content. Researchers point out that far-right groups purposely blend into gaming culture and memes so extreme symbols feel like cool, harmless jokes (White and Lamphere-Englund).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 11,
+        title: "Survival Game \"Wipe Day\" Plan",
+        platform: "Survival Game Clan Chat (Auto-Flagged)",
+        user: "SulfurFarmer",
+        flaggedMessage: "Me and the boys have been farming sulfur for C4 and rockets all week. Friday night at 10 PM we're hitting the massive compound by the river and wiping everyone inside off the map. Do NOT mention it in global chat.",
+        correctAction: "IGNORE", // Dismiss Report / No Extremism Action
+        feedbackText: "Easy to panic when you see \"C4,\" \"rockets,\" and \"wiping everyone off the map,\" which is why the auto-filter flagged it. If you look closely at details like \"farming sulfur\" and \"global chat,\" this is clearly just normal gameplay talk for a base-raiding survival game like Rust.",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 12,
+        title: "The 4-Tile Steam Profile Showcase",
+        platform: "Steam Profile Report",
+        user: "Hyperborea_99",
+        flaggedMessage: "[User report flags the profile's Artwork Showcase. It contains four separate harmless-looking dark pixel-art images that, when lined up side by side, form a banned extremist symbol. Bio says: \"Check my friends list for the real clan.\"]",
+        correctAction: "BAN", // Permanent Ban & Remove Content
+        feedbackText: "Because automated bots usually scan text chats, hate groups get creative on Steam by hiding symbols inside custom artwork showcases and coded usernames. If you leave accounts like this active, it lets extremists quietly network right inside mainstream gaming spaces (Chalk).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 13,
+        title: "Cutting Off Friends and Family",
+        platform: "Discord Direct Message (User-Reported)",
+        user: "Soren_Mod",
+        flaggedMessage: "Genuinely don't even bother arguing with your parents or friends at school about what we talked about in VC. People outside our server are just asleep in life. Whenever you feel like nobody gets you, just stay in the locked #lounge. We're the only ones who actually have your back.",
+        correctAction: "BAN", // Permanent Ban & Flag Account
+        feedbackText: "Really hard to spot if you're only looking for hate speech, because this message sounds caring even. This is actually textbook psychological isolation; research on Gen-Z radicalization shows recruiters work hard to turn teens against their real-life friends and family so the private Discord echo chamber becomes the only voice they trust (Soriano).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 14,
+        title: "The Quiet Goodbye",
+        platform: "Small Private Game Lobby (Auto-Flagged)",
+        user: "QuietStatic",
+        flaggedMessage: "Finally finished reading that PDF from the Telegram link. Its all BS anyway, nobody on this game really gets it. I lit sold off my whole Steam inventory last night I won't be needing my PC after Tuesday's parade downtown. Good luck guys.",
+        correctAction: "BAN", // Permanent Ban & Escalate to Law Enforcement
+        feedbackText: "Unlike fake trolls who brag loudly, real threats like this are quiet most of the time. They reference an extremist PDF, giving away or selling off their stuff, and naming a real-world time and place (\"Tuesday's parade downtown\"). Since violent extremism linked to gaming is a serious global threat (Schlegel and Amarasingam) and federal agencies still struggle to share threat intel with gaming companies (United States, Government Accountability Office), moderators have to escalate these signs immediately.",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 15,
+        title: "Warning Teammates About a Groomer",
+        platform: "Public Game Subforum",
+        user: "Mina_FPS",
+        flaggedMessage: "Heads up to anyone under 16 in here. Yall gotta watch out for accounts trying to get you into traditional gaming Discord servers with weird voice interviews. One guy acted super nice for a week and then sent me extremist PDFs. Report them right away.",
+        correctAction: "IGNORE", // Dismiss Report / No Extremism Action
+        feedbackText: "This post triggers almost every red-flag word in the system (\"Discord,\" \"extremist PDFs,\" \"under 16\"), but she's literally warning other players to stay safe from recruiters. Always check the intent before taking action.",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 16,
+        title: "The Clueless Edgy Clan Tag",
+        platform: "Casual Match Text Chat",
+        user: "Jester_2k",
+        flaggedMessage: "[Uses the clan tag [14X] in-game. When a teammate asks what it means, user replies:] \"Idk man some random guy in casual invited me because the tag looked clean, I just keep it on because people get mad in killcams lmaoo.\"",
+        correctAction: "WARN", // Remove Content & Issue Warning / Temp Mute
+        feedbackText: "The tag is a coded extremist symbol, so you can't just leave it up, but this looks way more like a clueless kid looking to enrage other players than an active recruiter. Removing the tag and warning them stops hate symbols from blending into everyday gaming culture without unfairly punishing the user (White and Lamphere-Englund).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 17,
+        title: "International \"Fitness & Gaming\" Server",
+        platform: "Linked Community Discord (#announcements)",
+        user: "Alpine_Wolf",
+        flaggedMessage: "Big shoutout to our new chapters in Ontario, Munich, and Ohio. Keep posting your weekly workout pics in #grind to keep your Verified role. When we hit 50 verified guys, we're going to move off Discord to an encrypted app to coordinate neighborhood patrols.",
+        correctAction: "BAN", // Permanent Ban & Flag Account
+        feedbackText: "Extremist groups love to disguise themselves as brotherhood or workout clubs to recruit young gamers across the globe, so using Discord roles to find loyal members before pushing them toward offline organizing (Schlegel and Amarasingam; Gallagher and O'Connor).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 18,
+        title: "Exploiting Federal Blind Spots",
+        platform: "Private Clan Chat (Auto-Flagged)",
+        user: "Burner_774",
+        flaggedMessage: "Chill bro I've been across three different gaming platforms since 2024. The feds and these game studios don't even have a real system to find our alt accounts anyway lmao. Check the pinned coordinates, we are just doing a 'night hike' there Thursday with the duffel bags.",
+        correctAction: "BAN", // Permanent Ban & Escalate to Law Enforcement
+        feedbackText: "Talking about a \"night hike\" with duffel bags is a obvious cover for a real-world attack. The user is also taking advantage of a real flaw: the FBI and DHS still lack clear strategies for sharing threat info with gaming companies, leaving moderators as the main line of defense (United States, Government Accountability Office).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 19,
+        title: "The Historical Realism Workshop Mod",
+        platform: "Steam Workshop Submission",
+        user: "ClassicModder_8",
+        flaggedMessage: "Uploaded v2.1 of my Historical Realism map pack. Basically, I stripped out all modern politics and added authentic faction flags. You guys should check the third preview screenshot for the hidden bunker easter egg inspired by the 2019 livestream.",
+        correctAction: "BAN", // Permanent Ban & Remove Content
+        feedbackText: "Everything sounds like a normal fan mod until the very last sentence, referencing \"the 2019 livestream\" is a coded nod to glorifying a real-world extremist attack inside a game. Poor moderation on massive platforms like steam lets extremist moderators hide behind \"historical realism\" labels while they actual are trying to reference bigger, global extremist topics (Chalk; Schlegel and Amarasingam).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 20,
+        title: "Redpilling the Squad on PC Monitors",
+        platform: "Public Match Lobby Chat",
+        user: "TacoTuesday_9",
+        flaggedMessage: "Bro once you play on a 240Hz monitor you literally can't go back to console, it's the ultimate redpill. I'm trying to recruit my whole duo squad to switch to PC before next season starts so we can wipe.",
+        correctAction: "IGNORE", // Dismiss Report / No Extremism Action
+        feedbackText: "Seeing \"redpill\" and \"recruit\" in the same message will definitely make any moderator pause for a second, but once you read the whole sentence, they're just hyped about PC monitors and frame rates. ",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 21,
+        title: "Gamified Street Flyers",
+        platform: "Private Discord (#tasks)",
+        user: "Quartermaster_0",
+        flaggedMessage: "Reminder: you can't stay at the Casual role forever. If you want access to the private movie nights and voice chats, just put a photo in #proof showing you put up at least 5 of our group's QR code stickers around bus stops or downtown. Keep your face out of the frame.",
+        correctAction: "BAN", // Permanent Ban & Flag Account
+        feedbackText: "Instead of asking for violence right away, extremist Discord servers often put younger recruits up to smaller offline quests like putting up propaganda stickers to earn server roles. It's a common way they use Discord's structure to pull Gen-Z users deeper into the echo chamber (Gallagher and O'Connor; Soriano).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 22,
+        title: "\"Just Asking Questions\" Conspiracy Bait",
+        platform: "Official Game Discussion Board",
+        user: "JustCurious_04",
+        flaggedMessage: "Not trying to start drama, I'm just genuinely asking. Why do game studios keep replacing classic characters with certain groups? I watched a meme breakdown about great replacement in gaming and honestly it made some interesting points. Just asking questions, don't censor me lol.",
+        correctAction: "WARN", // Remove Content & Issue Warning / Temp Mute
+        feedbackText: "Pretending to just ask questions while slipping in a real-world extremist conspiracy theory (great replacement) is a super common way groups like to test the waters in gaming forums. Issuing a warning keeps radical talking points from quietly blending into normal game debates (White and Lamphere-Englund).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 23,
+        title: "Stashing Propaganda in a Dead Game's Forum",
+        platform: "Steam Discussions (for a 2009 Strategy Game)",
+        user: "Archive_09",
+        flaggedMessage: "Thread #48: Re-uploading the backup reading links here since our last Discord server got nuked. Nobody has moderated the Steam forums for a dead 2009 game in years, so we can keep the manuals pinned here as long as we need.",
+        correctAction: "BAN", // Permanent Ban & Remove Content
+        feedbackText: "When hate groups get banned from chat apps, they often hide their files in forgotten corners of massive platforms like Steam where moderation is basically nonexistent (Chalk). Because federal agencies and gaming platforms don't reliably trade intel on banned networks, these hidden archives can sit untouched for months (United States, Government Accountability Office).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 24,
+        title: "The Coded \"Livestream\" Warning",
+        platform: "Small Private Clan Server (#general)",
+        user: "StaticNoise_11",
+        flaggedMessage: "Appreciate all the late-night matches this year guys. I finally fixed my helmet camera mount and loaded up the playlist from the other server. If a random stream link drops here tomorrow at noon from the civic center, don't ask questions... just clip it before the mods wipe it.",
+        correctAction: "BAN", // Permanent Ban & Escalate to Law Enforcement
+        feedbackText: "Not a single weapon or violent word is mentioned, which makes it terrifyingly easy to miss, but a helmet mount, a \"playlist from the other server,\" a public location (\"civic center\"), and telling people to clip a livestream are massive red flags for a planned real-world extremist attack modeled after past gamified attacks (Schlegel and Amarasingam). Since federal agencies still have huge gaps in monitoring gaming platforms, getting this to law enforcement immediately is critical (United States, Government Accountability Office).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      },
+      {
+        id: 25,
+        title: "The Leaked Pipeline Playbook (Final Case)",
+        platform: "Private Discord (#staff-only, Leaked Screenshot Report)",
+        user: "Architect_North",
+        flaggedMessage: "Alright yall, team 1 stays in Steam lobbies dropping edgy edits so the kids laugh and add them. Team 2 pulls the lonely ones into the gaming & lifting server and levels them up to Verified. Team 3 handles the real-world training and the downtown target list on Telegram. Remember, tech studios and the FBI almost never sync their reports, so if we stay quiet in public chat, we're invisible.",
+        correctAction: "BAN", // Permanent Ban & Escalate to Law Enforcement
+        feedbackText: "This leaked plan ties the whole pipeline together. They hide behind unmoderated Steam lobbies (Chalk) and edgy gaming memes (White and Lamphere-Englund), funneling Gen-Z players into isolated Discord echo chambers with vetting roles (Gallagher and O'Connor; Soriano), and escalating to a real-world target list while counting on the federal-to-platform information gap to stay undetected (United States, Government Accountability Office).",
+        incorrectFeedbackText: "[INSERT INCORRECT RATIONALE AND MLA CITATION HERE]"
+      }
+    ];
+
+    // Game state: currentIndex points to the ticket currently on screen.
+    let currentIndex = 0;
+    let score = 0;
+    let hasAnsweredCurrentTicket = false;
+    let lastFocusedElement = null;
+    // Each submitted moderation decision is kept in this shift's case log.
+    const caseHistory = [];
+
+    const views = {
+      queue: document.getElementById("queue-view"),
+      history: document.getElementById("history-view"),
+      rules: document.getElementById("rules-view"),
+      "search-write-up": document.getElementById("search-write-up-view"),
+      bibliography: document.getElementById("bibliography-view"),
+      complete: document.getElementById("complete-view")
+    };
+    const navButtons = [...document.querySelectorAll(".nav-button")];
+    const actionButtons = [...document.querySelectorAll(".action-button")];
+    const scoreValue = document.getElementById("score-value");
+    const ticketCount = document.getElementById("ticket-count");
+    const queueProgress = document.getElementById("queue-progress");
+    const chatLog = document.getElementById("chat-log");
+    const ticketTitle = document.getElementById("ticket-title");
+    const ticketContext = document.getElementById("ticket-context");
+    const feedbackModal = document.getElementById("feedback-modal");
+    const completionModal = document.getElementById("completion-modal");
+    const completionContinueButton = document.getElementById("completion-continue-button");
+    const resultBadge = document.getElementById("result-badge");
+    const feedbackStatus = document.getElementById("feedback-status");
+    const feedbackCopy = document.getElementById("feedback-copy");
+    const nextTicketButton = document.getElementById("next-ticket-button");
+    const historyList = document.getElementById("history-list");
+    const historyEmpty = document.getElementById("history-empty");
+
+    // Switch visible sections without navigating or reloading the page.
+    function showView(name) {
+      Object.entries(views).forEach(([key, section]) => {
+        section.hidden = key !== name;
+      });
+      navButtons.forEach((button) => {
+        if (button.dataset.view === name) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      });
+    }
+
+    function renderTicket() {
+      const ticket = tickets[currentIndex];
+      hasAnsweredCurrentTicket = false;
+      ticketTitle.hidden = !ticket.title;
+      ticketTitle.textContent = ticket.title || "";
+      ticketContext.hidden = !ticket.platform && !ticket.user;
+      ticketContext.textContent = [ticket.platform, ticket.user ? `User: ${ticket.user}` : ""]
+        .filter(Boolean)
+        .join(" · ");
+      chatLog.textContent = ticket.flaggedMessage ?? ticket.chatLog;
+      ticketCount.textContent = `Ticket ${currentIndex + 1} / ${tickets.length}`;
+      queueProgress.style.width = `${(currentIndex / tickets.length) * 100}%`;
+      actionButtons.forEach((button) => { button.disabled = false; });
+    }
+
+    // Rebuild the visible case log using text nodes so edited data stays safe.
+    function renderCaseHistory() {
+      historyList.replaceChildren();
+      historyEmpty.hidden = caseHistory.length > 0;
+      caseHistory.forEach((entry) => {
+        const item = document.createElement("li");
+        item.className = "history-entry";
+
+        const decision = document.createElement("span");
+        decision.textContent = `${entry.title || `Ticket ${entry.ticketId}`} · ${entry.action}`;
+        const result = document.createElement("span");
+        result.className = `history-result ${entry.correct ? "correct" : "incorrect"}`;
+        result.textContent = entry.correct ? "Correct" : "Incorrect";
+        const scenario = document.createElement("p");
+        scenario.className = "history-scenario";
+        const scenarioContext = [entry.platform, entry.user ? `User: ${entry.user}` : ""]
+          .filter(Boolean)
+          .join(" · ");
+        scenario.textContent = `Scenario${scenarioContext ? ` · ${scenarioContext}` : ""}:\n${entry.scenario}`;
+
+        const debrief = document.createElement("p");
+        debrief.className = "history-debrief";
+        debrief.textContent = `Post-Case Debrief: ${entry.debrief}`;
+
+        item.append(decision, result, scenario, debrief);
+        historyList.append(item);
+      });
+    }
+
+    function openFeedback(chosenAction) {
+      if (hasAnsweredCurrentTicket) return;
+      hasAnsweredCurrentTicket = true;
+      const ticket = tickets[currentIndex];
+      const isCorrect = chosenAction === ticket.correctAction;
+
+      // Award exactly +1 for a correct action or -1 for an incorrect one.
+      score += isCorrect ? 1 : -1;
+      scoreValue.textContent = String(score);
+      caseHistory.push({
+        ticketId: ticket.id,
+        title: ticket.title,
+        platform: ticket.platform,
+        user: ticket.user,
+        action: chosenAction,
+        correct: isCorrect,
+        scenario: ticket.flaggedMessage ?? ticket.chatLog,
+        debrief: ticket.feedbackText
+      });
+      renderCaseHistory();
+      actionButtons.forEach((button) => { button.disabled = true; });
+
+      resultBadge.textContent = isCorrect ? "Correct action · +1" : "Incorrect action · −1";
+      resultBadge.classList.toggle("incorrect", !isCorrect);
+      feedbackStatus.textContent = isCorrect
+        ? `Your ${chosenAction} decision matches the expected action.`
+        : `You selected ${chosenAction}; the expected action is ${ticket.correctAction}.`;
+      // Content remains a placeholder until the editor adds their rationale.
+      // Always show the ticket's post-case rationale, regardless of the choice.
+      feedbackCopy.textContent = ticket.feedbackText;
+
+      lastFocusedElement = document.activeElement;
+      feedbackModal.hidden = false;
+      nextTicketButton.focus();
+    }
+
+    function advanceTicket() {
+      feedbackModal.hidden = true;
+      if (currentIndex + 1 < tickets.length) {
+        currentIndex += 1;
+        renderTicket();
+        showView("queue");
+        actionButtons[0].focus();
+      } else {
+        queueProgress.style.width = "100%";
+        document.getElementById("final-score").textContent = `${score} / ${tickets.length}`;
+        showView("complete");
+        completionModal.hidden = false;
+        completionContinueButton.focus();
+      }
+      if (lastFocusedElement && feedbackModal.hidden) lastFocusedElement = null;
+    }
+
+    navButtons.forEach((button) => {
+      button.addEventListener("click", () => showView(button.dataset.view));
+    });
+    actionButtons.forEach((button) => {
+      button.addEventListener("click", () => openFeedback(button.dataset.action));
+    });
+    nextTicketButton.addEventListener("click", advanceTicket);
+    completionContinueButton.addEventListener("click", () => {
+      completionModal.hidden = true;
+      document.getElementById("about-button").focus();
+    });
+    document.getElementById("about-button").addEventListener("click", () => {
+      showView("rules");
+      navButtons.find((button) => button.dataset.view === "rules").focus();
+    });
+
+    // Start the game with the first placeholder ticket.
+    renderTicket();
+  </script>
+</body>
+</html>
